@@ -1,12 +1,12 @@
 {
   "format": 1,
-  "version": "0.3.2",
-  "package_version": "0.3.2",
+  "version": "0.3.3",
+  "package_version": "0.3.3",
   "bootstrap_api_version": 1,
   "core_version": "0.4.0",
   "core_api_version": 1,
-  "data_schema_version": 1,
-  "created_utc": "2026-11-25T04:20:33.3112299Z",
+  "data_schema_version": 2,
+  "created_utc": "2026-12-13T16:28:31.7542631Z",
   "update_repository": "https://github.com/GammaHH/PUB-TOOL-update.git",
   "distribution": {
     "debug_support_files": [
@@ -14,8 +14,8 @@
       "backend/literature_app/desktop/developer_ui.py"
     ],
     "developer_source_controls_enabled": false,
-    "package_kind": "full",
-    "core_included": true,
+    "package_kind": "app",
+    "core_included": false,
     "core_manifest_sha256": "6f18a41f1aa0489ac62ca955701b7a59e6c70a33079c34ae3881319487b256e3",
     "core_manifest_blob": "b918ded4578e4beebb13c5255255e1ba51795afe",
     "launcher_binary_included": false,
@@ -35,13 +35,13 @@
     },
     {
       "path": "app-manifest.json",
-      "sha256": "2100383e9d529e5c245025b3119ef8f7ffed387ce9ae75c09e044b8734134790",
+      "sha256": "af3ea6c094aa01f684785921e79741c1b575d59149c386d883c4781accb6f9ef",
       "bytes": 692
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "527cf6f27c9ff460b9a9cd7ee6d64297982b2036f3a13a0125d4d046091947d9",
-      "bytes": 1760
+      "sha256": "5a97f8161a886ac25911ef5e449c271c9fb0a1944afe207b8788dbf5b85d540c",
+      "bytes": 2599
     },
     {
       "path": "main.py",
@@ -50,13 +50,13 @@
     },
     {
       "path": "pyappify.yml",
-      "sha256": "11bd27d6b44488434807dba03fc9f0e475082cd83373451550277dae035b1935",
-      "bytes": 369
+      "sha256": "7a2194219bdc0430f4051b5b8e6fac0a38e0a31973ab2dd3a08d890bb2631f05",
+      "bytes": 380
     },
     {
       "path": "README.md",
-      "sha256": "71bceaecdb9f312474749f943c2ddaf808780d23f4bcc6ad088c256b41433c78",
-      "bytes": 3987
+      "sha256": "bb23dda7644421831339a95a46ddb421b21497c44ab4227d5639e99770c745a8",
+      "bytes": 4926
     },
     {
       "path": "requirements-app.txt",
@@ -119,14 +119,49 @@
       "bytes": 1455
     },
     {
+      "path": "backend/literature_app/collaboration/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "backend/literature_app/collaboration/executor.py",
+      "sha256": "26d5f1739c542f83f1d2ed163eb21930b4b9139a2feea2c856bf239b3212ee79",
+      "bytes": 6318
+    },
+    {
+      "path": "backend/literature_app/collaboration/files.py",
+      "sha256": "ab3233f0f8906d57f9009147aeec8bf859a401459c093621edb40b23d6dfb053",
+      "bytes": 1535
+    },
+    {
+      "path": "backend/literature_app/collaboration/package.py",
+      "sha256": "52b7d63735266e5a5515a7ef2141a3489962e5a58e538cb92564bee984fa5471",
+      "bytes": 6084
+    },
+    {
+      "path": "backend/literature_app/collaboration/planner.py",
+      "sha256": "b10d61c08a1afd92ddbf1fa21ee85aed0628bf31f29ecd05b596b7d9994e4e76",
+      "bytes": 9657
+    },
+    {
+      "path": "backend/literature_app/collaboration/protocol.py",
+      "sha256": "73a23ecb173f6921a7d89c8632e7d539a6cb88d4cbb156ad02905e366d3a78ce",
+      "bytes": 10216
+    },
+    {
+      "path": "backend/literature_app/collaboration/records.py",
+      "sha256": "9a5d230141f2452684124d336fbc313c83ca65215df669c6a8f537b3d5c38525",
+      "bytes": 1676
+    },
+    {
       "path": "backend/literature_app/database/__init__.py",
       "sha256": "af4d031ab67153af85023d0653f02c278486c699c4e87239e1e8d3b8ce2958ca",
       "bytes": 78
     },
     {
       "path": "backend/literature_app/database/connection.py",
-      "sha256": "8505b31eed042c800806c96c77dbd6d7afe504ca9261dd573973e8e41534b087",
-      "bytes": 1838
+      "sha256": "be6d48289412a04aeace6ab23182755539a34fc466dbbb07277f40e6dd937f49",
+      "bytes": 4738
     },
     {
       "path": "backend/literature_app/desktop/__init__.py",
@@ -155,8 +190,8 @@
     },
     {
       "path": "backend/literature_app/desktop/package.py",
-      "sha256": "bc34bb5f0ff70e0b14197432e6bb358a0d0c78e9abe98ce3373bf71aa775c9d6",
-      "bytes": 6659
+      "sha256": "6b62348a56c78db4b727e5cfb9f37031479ac8a809e1a7dc3e94c85551445d0c",
+      "bytes": 8637
     },
     {
       "path": "backend/literature_app/desktop/rendering.py",
@@ -165,13 +200,23 @@
     },
     {
       "path": "backend/literature_app/desktop/service.py",
-      "sha256": "efdb8ef9f5c7275e272438e8ced588c4141f5043d7e4fc90dcb8800d90e68b0f",
-      "bytes": 13316
+      "sha256": "36114550cbaa33de0b84c8579012d90e14341e278774ad6f63c6564070bd21ec",
+      "bytes": 17576
     },
     {
       "path": "backend/literature_app/desktop/style_settings.py",
-      "sha256": "3c17a86cedc6f050e252c8f42b2184671832c02f02df66672317ebe39760ea70",
-      "bytes": 5719
+      "sha256": "50cde0e21a78d726e686ad52d67c1b71c0342a02d024990c4c20bae100d21466",
+      "bytes": 7213
+    },
+    {
+      "path": "backend/literature_app/desktop/tutorial.html",
+      "sha256": "d6a25f93358d39c3b7fb525a63e75a0b7834286b3d82c952e52b2fc904f65255",
+      "bytes": 2949
+    },
+    {
+      "path": "backend/literature_app/desktop/tutorial.py",
+      "sha256": "91f58bbedc66252409a6abf31cdec9eafa95c4b02bf08214e7f68f71e3a520b9",
+      "bytes": 3472
     },
     {
       "path": "backend/literature_app/desktop/webchannel.py",
@@ -234,6 +279,16 @@
       "bytes": 467
     },
     {
+      "path": "backend/literature_app/workspace/demo_project.json",
+      "sha256": "14f177f6bd0b13ebc03d76d443c0d99bdfd0e145d729bf6279981b1b71a8fda7",
+      "bytes": 4911569
+    },
+    {
+      "path": "backend/literature_app/workspace/demo_project.py",
+      "sha256": "59be4a6d8cb33be45a1f2c1c233fafcf76a38ef27931a810c9021bcc9fe38493",
+      "bytes": 2892
+    },
+    {
       "path": "backend/literature_app/workspace/endnote_export.py",
       "sha256": "8f401ac3ed437990ba635baf2daf2f31cf16f71f593520205fe01f55918f85a3",
       "bytes": 4650
@@ -249,104 +304,49 @@
       "bytes": 15486
     },
     {
+      "path": "backend/literature_app/workspace/highlights.py",
+      "sha256": "504e73ba715e3b3869345d889210fa0036a7f7a3ae526e656d9f82c8a3806fb8",
+      "bytes": 8207
+    },
+    {
       "path": "backend/literature_app/workspace/literature.py",
-      "sha256": "42adef8a3ee0c7f73576102874f6c5166c98e80250d49646c3cfbeaae3936595",
-      "bytes": 10984
+      "sha256": "281b733acf1d2e7dcc0fe72b38722b5dc5a10b4f69aaf45685269d4404807d96",
+      "bytes": 13815
+    },
+    {
+      "path": "backend/literature_app/workspace/obsidian_export.py",
+      "sha256": "b481d25f92cc779c3adab4affbc77616350a529e2c69f7775dce2cd7a6e0f5a1",
+      "bytes": 12818
     },
     {
       "path": "backend/literature_app/workspace/project_transfer.py",
-      "sha256": "c3bb4359eaaa67dc13c80c54c4aadc1c233512b5d96c36c9a93250d8afac0360",
-      "bytes": 20013
+      "sha256": "50913aae5d557b29535158e0d2d3c4a1a466d4938a565611c3fd9340bd4c3d83",
+      "bytes": 23883
     },
     {
       "path": "backend/literature_app/workspace/screening_history.py",
-      "sha256": "6d9e887d0ebabf837c9e2dca4ebc136f283bc382ebfea823cf3e781e9723b036",
-      "bytes": 4791
+      "sha256": "d19ca690346d64b487332cc99ed88e296852b34cefc51d063f8c2f0ec617928a",
+      "bytes": 5423
     },
     {
       "path": "backend/literature_app/workspace/store.py",
-      "sha256": "dd542336a923dba6029189508f52805bec18ca079c2bc2b476ebbfa8ce801629",
-      "bytes": 10412
-    },
-    {
-      "path": "core-runtime/core-manifest.json",
-      "sha256": "6f18a41f1aa0489ac62ca955701b7a59e6c70a33079c34ae3881319487b256e3",
-      "bytes": 2406
-    },
-    {
-      "path": "core-runtime/requirements-core.txt",
-      "sha256": "bdaf7e1af0305ea3fbc5a56c00b6373da970b9ccf55ae412e3b2917a4282d0c4",
-      "bytes": 105
-    },
-    {
-      "path": "core-runtime/bootstrap/main.py",
-      "sha256": "96311287681504d7aa3fd771b17c7faf47208f34f8f5ffcddc4440ed9aab3555",
-      "bytes": 2929
-    },
-    {
-      "path": "core-runtime/pubtool_core/__init__.py",
-      "sha256": "d47089e5845815d800034f39d022e0536f978ed1fd9ad84c7eea1761aee39bc6",
-      "bytes": 334
-    },
-    {
-      "path": "core-runtime/pubtool_core/api.py",
-      "sha256": "ce2ba49d71b79c569ec4cd669cad463c0bcd7a5edca55ed95d2a5886d73be4da",
-      "bytes": 3480
-    },
-    {
-      "path": "core-runtime/pubtool_core/bootstrap.py",
-      "sha256": "d7e5f3a7b1fa1d0c435b324ddecd63187b1c669b71434a7a8163456a9607590a",
-      "bytes": 2681
-    },
-    {
-      "path": "core-runtime/pubtool_core/host.py",
-      "sha256": "28e86a61e9bb1bdc8872d3ba8eb707e63d9d3332bf3c603e1808218326c12228",
-      "bytes": 12910
-    },
-    {
-      "path": "core-runtime/pubtool_core/installation.py",
-      "sha256": "ea5ac16828410c1519a5660d28464cafff81f5c8993d252ba9fb8651816117d5",
-      "bytes": 4285
-    },
-    {
-      "path": "core-runtime/pubtool_core/loader.py",
-      "sha256": "c43da0cd6d6500b60b66ae1e5ea9c178b3fa9e211e33259198aa975e6e12b657",
-      "bytes": 8079
-    },
-    {
-      "path": "core-runtime/pubtool_core/operations.py",
-      "sha256": "b2a22ac90f0564fc1eefc1eec718fc05c20cdf13b6d8474dfc7643ed66ef52e0",
-      "bytes": 1670
-    },
-    {
-      "path": "core-runtime/pubtool_core/paths.py",
-      "sha256": "8ef15c354107989ac99110df59283ead9f4c5d8a4b4f9eda7ede5a1ee151eaea",
-      "bytes": 586
-    },
-    {
-      "path": "core-runtime/pubtool_core/rendering.py",
-      "sha256": "7bed3f881cfc6c3e7d7fa5f576799193a831baf2e1d79368712ecb3b8fc917f4",
-      "bytes": 1916
-    },
-    {
-      "path": "core-runtime/pubtool_core/webchannel.py",
-      "sha256": "59d61c9828dae4b3016350051e66cade4534edcc4244e1a4f72870dd52647fc8",
-      "bytes": 1145
+      "sha256": "cff2a9e5ec30da1021ef939d555d0cdb01d48f0fae4bb8a896907cc5dbf9471c",
+      "bytes": 11005
     },
     {
       "path": "database/schema.sql",
-      "sha256": "c2bd05290ef827cad807cbc7d6f8d0ff5f8f566557e7766f5e861d144b54960f",
-      "bytes": 4942
+      "sha256": "5e96df9635b866e66c3d3912ec2f49cff4b1bd8ef9d27e079014e0e90a2dc27d",
+      "bytes": 5988
     },
     {
       "path": "frontend/dist/app.css",
-      "sha256": "7d4dbfd17508b399d6ce2b705fd11f457268c11c80dacbecaeb78d62f50d5dc8",
-      "bytes": 48822
+      "sha256": "fb4c00d2f29cfd743da2efc9840a0093957f1573ec93100f32052aac4aad1d3f",
+      "bytes": 61558
     },
     {
       "path": "frontend/dist/app.js",
-      "sha256": "0998c5786e3b952357d2bc834400b0951fc9085c47e073d2511b574cb3b7ffdb",
-      "bytes": 418584
+      "sha256": "f1a5caa1a7d42b46178bf798ee8137610bcb4f4cb4ec8c754202943f5df43a0c",
+      "bytes": 464809
     },
     {
       "path": "frontend/dist/index.html",
@@ -354,8 +354,13 @@
       "bytes": 544
     },
     {
+      "path": "frontend/dist/THIRD_PARTY_NOTICES.html",
+      "sha256": "3f37fffcfc6812e0f38fe228920b663526f434c155c39204c8b55c404035b6bf",
+      "bytes": 3612
+    },
+    {
       "path": "frontend/dist/ui-contract.json",
-      "sha256": "57a81279227cf337a69771bd3c7d83910e8e9b591902b7c4abc571c1e49aaead",
+      "sha256": "cebd24f6a5f2669dec50c3f8e14b9b692373554e89e6f2372464dcc7a06be7d9",
       "bytes": 452
     },
     {

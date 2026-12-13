@@ -135,6 +135,25 @@ CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
     value_json TEXT NOT NULL
 );
+-- Schema 2: manual highlights belong to one project and one shared article.
+-- Offsets count Unicode code points of the field text at creation time; quote,
+-- prefix/suffix context and field_sha256 re-anchor them after a re-fetch. They
+-- are independent of screenings: changing or excluding never removes them.
+CREATE TABLE IF NOT EXISTS highlights (
+    id INTEGER PRIMARY KEY,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    article_id INTEGER NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+    field TEXT NOT NULL CHECK (field IN ('title', 'abstract')),
+    start_offset INTEGER NOT NULL CHECK (start_offset >= 0),
+    end_offset INTEGER NOT NULL CHECK (end_offset > start_offset),
+    quote TEXT NOT NULL,
+    prefix TEXT NOT NULL DEFAULT '',
+    suffix TEXT NOT NULL DEFAULT '',
+    field_sha256 TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(project_id, article_id, field, start_offset, end_offset, field_sha256)
+);
+CREATE INDEX IF NOT EXISTS idx_highlights_article ON highlights(article_id);
 CREATE INDEX IF NOT EXISTS idx_aliases_term ON aliases(term_id);
 CREATE INDEX IF NOT EXISTS idx_articles_doi ON articles(doi);
 CREATE INDEX IF NOT EXISTS idx_articles_pmcid ON articles(pmcid);

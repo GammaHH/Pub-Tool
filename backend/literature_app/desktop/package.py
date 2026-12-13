@@ -1,14 +1,17 @@
 """PUB-TOOL feature entrypoint. Registers domain routes on stable core API 1."""
+import json
 from datetime import datetime
 
 from pubtool_core.api import CloseDecision, PreparedRequest
 from ..workspace.store import WorkspaceStore
+from ..database.connection import SCHEMA_VERSION
+from ..workspace.demo_project import seed_demo_project
 from .development import css_hashes
 from .service import DesktopService, pubmed_url
 
 
 APP_ACTIONS = (
-    "status", "projects", "create_project", "load", "save", "history", "history_preferences",
+    "status", "projects", "create_project", "rename_project", "load", "save", "history", "history_preferences",
     "set_history_preferences", "delete_revision", "validate_graph", "compile", "compile_with_status", "resolve",
     "pubmed_search", "pubmed_runs", "pubmed_articles", "pubmed_fetch", "screen_article", "reading_html",
     "export_excel", "export_endnote", "style_settings", "validate_style_settings", "save_style_settings",
@@ -18,6 +21,10 @@ APP_ACTIONS = (
     "preview_project_import", "import_project", "export_project",
     "trashed_projects", "trash_project", "restore_project",
     "screening_history", "undo_screening",
+    "tutorial", "set_tutorial_seen", "save_tutorial", "literature_stats", "export_obsidian",
+    "add_highlight", "remove_highlight",
+    "ai_build_package", "ai_preview_patch", "ai_apply_patch", "ai_patch_history", "ai_undo_patch",
+    "ai_save_text", "ai_read_patch_file",
 )
 
 
@@ -27,6 +34,9 @@ class LiteraturePackage:
     def __init__(self, context, router):
         self.context, self.router = context, router
         self.store = WorkspaceStore(context.data_dir / "literature.sqlite3")
+        manifest = context.root / "app-manifest.json"
+        if manifest.is_file():
+            seed_demo_project(self.store, json.loads(manifest.read_text("utf-8-sig"))["package_version"])
         self.service = DesktopService(self.store, context.root, developer_mode=context.developer_mode, context=context)
         self.title = "PUB-TOOL · " + ("DEBUG · " if context.developer_mode else "") + "Literature Workspace"
         self.controls = None
@@ -60,6 +70,26 @@ class LiteraturePackage:
             filename, _ = QFileDialog.getOpenFileName(QApplication.activeWindow(), '匯入研究專案', '',
                 'PUB-TOOL 專案 (*.pubtool);;專案 JSON (*.json);;SQLite 專案 (*.sqlite3 *.db)')
             return PreparedRequest({'source': filename}, cancelled=not bool(filename))
+        if action == 'ai_save_text':
+            name = 'PUB-TOOL_ai_package_' + datetime.now().strftime('%Y%m%d_%H%M%S_%f') + '.json'
+            filename = native.choose_save_file('儲存 AI 資料包', name, 'JSON (*.json);;文字 (*.txt)')
+            if not filename:
+                return PreparedRequest({}, cancelled=True)
+            if not filename.lower().endswith(('.json', '.txt')):
+                filename += '.json'
+            return PreparedRequest({'text': payload.get('text'), 'target': filename})
+        if action == 'ai_read_patch_file':
+            from PySide6.QtWidgets import QApplication, QFileDialog
+            filename, _ = QFileDialog.getOpenFileName(QApplication.activeWindow(), '開啟模型回覆的 patch', '',
+                'Patch (*.json *.txt)')
+            return PreparedRequest({'source': filename}, cancelled=not bool(filename))
+        if action == 'export_obsidian':
+            # Folder dialogs must run on the GUI thread; the export creates a new subfolder inside.
+            from PySide6.QtWidgets import QApplication, QFileDialog
+            folder = QFileDialog.getExistingDirectory(QApplication.activeWindow(), '選擇 Obsidian vault 或其中的資料夾')
+            if not folder:
+                return PreparedRequest({}, cancelled=True)
+            return PreparedRequest({**payload, 'target': folder})
         if action == 'export_project':
             name = 'PUB-TOOL_project_' + datetime.now().strftime('%Y%m%d_%H%M%S_%f') + '.pubtool'
             filename = native.choose_save_file('匯出研究專案', name, 'PUB-TOOL 專案 (*.pubtool)')
@@ -126,7 +156,7 @@ class LiteraturePackage:
         with self.store._connect() as db:
             schema = db.execute("PRAGMA user_version").fetchone()[0]
             db.execute("SELECT COUNT(*) FROM projects").fetchone()
-        if schema != 1:
+        if schema != SCHEMA_VERSION:
             raise ValueError("研究資料 schema 尚未完成初始化")
         return {"data_schema_version": schema}
 

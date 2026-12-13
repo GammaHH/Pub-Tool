@@ -15,6 +15,12 @@ class RevisionConflict(ValueError):
     rpc_code = "REVISION_CONFLICT"
 
 
+def _project_name(name: str) -> str:
+    if not isinstance(name, str) or not name.strip() or len(name) > 120:
+        raise ValueError("專案名稱需為 1–120 字")
+    return name.strip()
+
+
 class WorkspaceStore:
     def __init__(self, path: Path):
         self.path = Path(path)
@@ -82,13 +88,21 @@ class WorkspaceStore:
         return {'restored': True, 'project_id': project_id}
 
     def create_project(self, name: str) -> dict:
-        if not isinstance(name, str) or not name.strip() or len(name) > 120:
-            raise ValueError("專案名稱需為 1–120 字")
+        name = _project_name(name)
         now = datetime.now(timezone.utc).isoformat()
         with self._connect() as connection:
-            cursor = connection.execute("INSERT INTO projects(name,created_at,updated_at) VALUES(?,?,?)", (name.strip(), now, now))
+            cursor = connection.execute("INSERT INTO projects(name,created_at,updated_at) VALUES(?,?,?)", (name, now, now))
             ident = cursor.lastrowid
         return self.load(ident)
+
+    def rename_project(self, project_id: int, name: str) -> dict:
+        name = _project_name(name)
+        updated_at = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            connection.execute('BEGIN IMMEDIATE')
+            self.require_active_project(project_id, connection)
+            connection.execute('UPDATE projects SET name=?,updated_at=? WHERE id=?', (name, updated_at, project_id))
+        return {'id': project_id, 'name': name, 'updated_at': updated_at}
 
     def load(self, project_id: int, revision: int | None = None) -> dict:
         with self._connect() as connection:

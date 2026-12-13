@@ -8,6 +8,27 @@ from datetime import datetime, timezone
 from .store import WorkspaceStore
 from .bibliography_errors import read_errors
 from .screening_history import snapshot, write_snapshot, entries, save_entry, event, prefix
+from .highlights import project_highlights, merged_ranges
+
+
+ORPHAN_NOTES = {'missing': ' (original position not found)', 'ambiguous': ' (text occurs several times; position unclear)',
+                'uncertain': ' (abstract changed nearby; not moved automatically)'}
+
+
+MARK_OPEN = '<span style="background:yellow;mso-highlight:yellow">'
+
+
+def marked_html(text: str, resolved: list[dict]) -> str:
+    """Escaped text with located manual highlights wrapped in <mark>; the
+    original string is only read, and overlapping highlights merge."""
+    parts, cursor = [], 0
+    for start, end in merged_ranges(resolved):
+        # OneNote drops <mark> on paste but keeps inline highlight styles, the
+        # same markup it writes for its own text highlighter.
+        parts += [html.escape(text[cursor:start]), MARK_OPEN + html.escape(text[start:end]) + '</span>']
+        cursor = end
+    parts.append(html.escape(text[cursor:]))
+    return ''.join(parts).replace('\n', '<br/>')
 
 
 def now():
@@ -21,6 +42,15 @@ def abstract_state(abstract, fetched_at, fetch_error=None):
     return 'AVAILABLE' if abstract else 'NO_ABSTRACT'
 
 
+def validate_screening(status, notes, reason):
+    if status not in {'UNREVIEWED', 'KEEP', 'MAYBE', 'EXCLUDE'}:
+        raise ValueError('不支援的篩選狀態')
+    if not isinstance(notes, str) or not isinstance(reason, str) or len(notes) > 20000 or len(reason) > 2000:
+        raise ValueError('備註或排除理由過長')
+    if status == 'EXCLUDE' and not reason.strip():
+        raise ValueError('排除需填寫理由')
+
+
 class LiteratureStore:
     def __init__(self, store: WorkspaceStore):
         self.store = store
@@ -32,6 +62,19 @@ class LiteratureStore:
             db.executemany('INSERT INTO search_run_pmids VALUES(?,?,?)', [(run, p, i) for i, p in enumerate(result['pmids'])])
             db.execute('INSERT INTO pubmed_run_details VALUES(?,?,?,?,?)', (run, len(result['pmids']), result['limit'], result['translation'], json.dumps(result['warnings'], ensure_ascii=False)))
         return run
+
+    def stats(self):
+        """Dashboard totals across projects that are not in the trash.
+
+        An article counts once per project even when several searches collected it.
+        """
+        active = "NOT EXISTS (SELECT 1 FROM app_settings t WHERE t.key='project_trash:' || {}.project_id)"
+        with self.store._connect() as db:
+            collected = db.execute(f'''SELECT COUNT(*) FROM (SELECT DISTINCT r.project_id, m.pmid
+                FROM search_run_pmids m JOIN search_runs r ON r.id=m.search_run_id WHERE {active.format('r')})''').fetchone()[0]
+            screened = dict(db.execute(f'''SELECT s.status, COUNT(*) FROM screenings s
+                WHERE s.status != 'UNREVIEWED' AND {active.format('s')} GROUP BY s.status''').fetchall())
+        return {'collected': collected, 'screened': sum(screened.values()), 'kept': screened.get('KEEP', 0)}
 
     def runs(self, project_id):
         with self.store._connect() as db:
@@ -83,18 +126,15 @@ class LiteratureStore:
                 LEFT JOIN pubmed_fetch_failures f ON f.run_id=m.search_run_id AND f.pmid=m.pmid
                 WHERE m.search_run_id=? ORDER BY m.ordinal''', (project_id, run_id))]
             errors = read_errors(db, project_id)
+            marks = project_highlights(db, project_id, {row['article_id']: row['abstract'] for row in rows if row['article_id']})
         for row in rows:
             row['abstract_status'] = abstract_state(row['abstract'], row['fetched_at'], row['fetch_error'])
             row['bibliography_error'] = errors.get(row['pmid'])
+            row['highlights'] = marks.get(row['article_id'], [])
         return rows
 
     def screen(self, project_id, run_id, pmid, status, notes, reason):
-        if status not in {'UNREVIEWED', 'KEEP', 'MAYBE', 'EXCLUDE'}:
-            raise ValueError('不支援的篩選狀態')
-        if not isinstance(notes, str) or not isinstance(reason, str) or len(notes) > 20000 or len(reason) > 2000:
-            raise ValueError('備註或排除理由過長')
-        if status == 'EXCLUDE' and not reason.strip():
-            raise ValueError('排除需填寫理由')
+        validate_screening(status, notes, reason)
         with self.store._connect() as db:
             db.execute('BEGIN IMMEDIATE')
             self.store.require_active_project(project_id, db)
@@ -102,12 +142,18 @@ class LiteratureStore:
             row = db.execute('SELECT a.id FROM articles a JOIN search_run_pmids m ON m.pmid=a.pmid WHERE m.search_run_id=? AND a.pmid=?', (run_id, pmid)).fetchone()
             if row is None:
                 raise ValueError('文章尚未抓取或不在此搜尋紀錄')
-            before = snapshot(db, project_id, row['id'])
-            after = {'status': status, 'notes': notes, 'exclusion_reason': reason if status == 'EXCLUDE' else '', 'reviewed_at': now()}
-            if before is not None and all(before[key] == after[key] for key in ('status', 'notes', 'exclusion_reason')):
-                return
-            write_snapshot(db, project_id, row['id'], after)
-            save_entry(db, project_id, event(pmid, before, after))
+            self.write_screening(db, project_id, row['id'], pmid, status, notes, reason)
+
+    def write_screening(self, db, project_id, article_id, pmid, status, notes, reason):
+        validate_screening(status, notes, reason)
+        before = snapshot(db, project_id, article_id)
+        after = {'status': status, 'notes': notes, 'exclusion_reason': reason if status == 'EXCLUDE' else '', 'reviewed_at': now()}
+        if before is not None and all(before[key] == after[key] for key in ('status', 'notes', 'exclusion_reason')):
+            return None
+        write_snapshot(db, project_id, article_id, after)
+        entry = event(db, project_id, pmid, before, after)
+        save_entry(db, project_id, entry)
+        return entry
 
     def screening_history(self, project_id, limit=25):
         if type(limit) is not int or not 1 <= limit <= 500:
@@ -137,7 +183,7 @@ class LiteratureStore:
             article = db.execute('SELECT id FROM articles WHERE pmid=?', (original['pmid'],)).fetchone()
             if original.get('undone_by') or article is None or snapshot(db, project_id, article['id']) != original['after']:
                 raise ValueError('此紀錄已撤銷或該篇有較新的變更，請重新整理歷史')
-            inverse = event(original['pmid'], original['after'], original['before'], 'undo', original['id'])
+            inverse = event(db, project_id, original['pmid'], original['after'], original['before'], 'undo', original['id'])
             write_snapshot(db, project_id, article['id'], original['before'])
             original['undone_by'] = inverse['id']
             save_entry(db, project_id, original)
@@ -160,7 +206,13 @@ class LiteratureStore:
             content += ['<h2>' + e(a['title'] or ('PMID ' + a['pmid'])) + '</h2>',
                         '<p>' + e(a['journal']) + ' · ' + e(a['publication_year']) + ' · ' + e(a['status']) + '</p>',
                         f'<p><a href="https://pubmed.ncbi.nlm.nih.gov/{a["pmid"]}/">PMID {a["pmid"]}</a> · DOI: {e(a["doi"])}</p>',
-                        '<p>' + e(a['abstract'] or a['abstract_status']).replace('\n', '<br/>') + '</p>',
-                        '<p>Notes: ' + e(a['notes']).replace('\n', '<br/>') + '</p>',
+                        '<p>' + (marked_html(a['abstract'], a['highlights']) if a['abstract']
+                                 else e(a['abstract_status'])) + '</p>']
+            if a['highlights']:
+                content.append('<p>Highlights:</p><ul>' + ''.join(
+                    '<li>' + e(item['quote']).replace('\n', '<br/>')
+                    + ('' if item['start'] is not None else ORPHAN_NOTES.get(item.get('reason'), ' (original position not found)')) + '</li>'
+                    for item in a['highlights']) + '</ul>')
+            content += ['<p>Notes: ' + e(a['notes']).replace('\n', '<br/>') + '</p>',
                         '<p>Exclusion reason: ' + e(a['exclusion_reason']) + '</p>']
         return ''.join(content) + '</body></html>'

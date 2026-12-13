@@ -1,5 +1,21 @@
 # PUB-TOOL runtime changes
 
+## 0.3.3
+
+- Add the AI collaboration tab: build a SCREEN/NOTE package for an external
+  model, preview its reply, apply it and undo it.
+- A read-and-screening DEMO project (AC16, 141 articles with notes) is loaded on
+  first install and reloaded by every update. The previous DEMO, including any
+  notes written in it, is moved to the trash. Rename the DEMO to keep your own
+  copy. Other projects are not changed.
+
+- **Database schema 2** (adds project-specific abstract highlights). The first
+  start upgrades your database after writing a verified copy to
+  `backups/pre_schema_2_*.sqlite3` beside it.
+- The upgrade is one-way. Version 0.3.2 and older refuse an upgraded database.
+  To go back, restore that backup; work saved after the upgrade is not in it.
+  Close every PUB-TOOL window and back up your data folder before updating.
+
 ## 0.3.1
 
 - Add canvas revision deletion and opt-in retention, stable node display numbers,

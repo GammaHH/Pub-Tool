@@ -16,6 +16,16 @@ dependencies. Node.js is not required on an end user's machine. Keep the launche
 open while installation/update is in progress. Launching the APP and managing
 updates are separate operations.
 
+## DEMO project
+
+The first start after installing or updating loads a read-and-screening DEMO
+project (AC16 cardiopulmonary / ferroptosis literature, 141 articles with
+screening states and Traditional Chinese notes). Every later update replaces it
+with the current DEMO and moves the previous one, including notes written in it,
+to the project trash. Rename the DEMO to keep your own copy. Your other projects
+are not changed. An AI collaboration tab exports SCREEN/NOTE packages for an
+external model and applies or undoes its reply.
+
 ## Updates
 
 Core and feature packages have separate versions. The stable bootstrap uses
@@ -28,7 +38,8 @@ rejected. Settings shows core/API/application/schema versions independently.
 
 The application manifest declares core API/capabilities and database schema
 compatibility. Startup rejects incompatible packages before domain imports or
-migrations. Schema-0 legacy databases are backed up before schema-1 adoption.
+migrations. An existing database is backed up and verified before any schema
+upgrade, as `backups/pre_schema_N_*.sqlite3` in the data folder.
 There is no automatic schema downgrade or failed-update rollback. Health records
 are diagnostic and do not automatically change the Launcher's selected tag.
 
@@ -58,6 +69,12 @@ Windows default: `%LOCALAPPDATA%\PUB-TOOL\literature.sqlite3`.
 It is separate from the launcher's update checkout. Close all APP windows before
 backing up the database. An update is not a database backup. Appending newer
 schema tables does not imply compatibility with arbitrary older application tags.
+
+To return to an older version after a schema upgrade: close every PUB-TOOL
+window, move `literature.sqlite3` and any `-wal`/`-shm` files to a folder you
+keep, copy the matching `backups/pre_schema_N_*.sqlite3` to
+`literature.sqlite3`, then choose the older version in the launcher. Anything
+saved after the upgrade is not in that backup.
 
 Queries, aliases and screening decisions remain user-controlled. PubMed abstracts
 are not full article text. A record without an abstract is distinct from a failed

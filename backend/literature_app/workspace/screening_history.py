@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 STATES = {'UNREVIEWED', 'KEEP', 'MAYBE', 'EXCLUDE'}
 
@@ -42,8 +42,22 @@ def save_entry(db, project_id, entry):
                (prefix(project_id) + entry['id'], json.dumps(entry, ensure_ascii=False)))
 
 
-def event(pmid, before, after, action='change', undo_of=None):
-    return {'id': uuid.uuid4().hex, 'pmid': pmid, 'changed_at': datetime.now(timezone.utc).isoformat(),
+def next_stamp(db, project_id):
+    start = prefix(project_id)
+    latest = db.execute("SELECT max(json_extract(value_json,'$.changed_at')) FROM app_settings WHERE substr(key,1,?)=?",
+                        (len(start), start)).fetchone()[0]
+    stamp = datetime.now(timezone.utc)
+    try:
+        floor = datetime.fromisoformat(latest) + timedelta(microseconds=1) if latest else None
+    except (TypeError, ValueError):
+        floor = None
+    if floor is not None and floor.tzinfo is not None and stamp < floor:
+        stamp = floor
+    return stamp.astimezone(timezone.utc).isoformat(timespec='microseconds')
+
+
+def event(db, project_id, pmid, before, after, action='change', undo_of=None):
+    return {'id': uuid.uuid4().hex, 'pmid': pmid, 'changed_at': next_stamp(db, project_id),
             'before': before, 'after': after, 'action': action, 'undo_of': undo_of, 'undone_by': None}
 
 

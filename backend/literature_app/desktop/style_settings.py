@@ -23,6 +23,11 @@ def toggle(ident, title, default):
     return {"id": ident, "title": title, "type": "toggle", "default": default}
 
 
+def font(ident, title, default, options):
+    return {"id": ident, "title": title, "type": "select", "default": default,
+            "options": [{"value": value, "label": label} for value, label in options]}
+
+
 GROUPS = [
     {"id": "interface", "title": "全域介面", "description": "共用的背景、文字、重點色與側邊欄。", "settings": [
         color("ui-background", "主背景", "#0c1220"), color("ui-sidebar", "側邊欄", "#101827"),
@@ -30,6 +35,16 @@ GROUPS = [
         color("ui-accent", "重點色", "#a9c6ef"), color("ui-border", "邊框", "#253047"),
         slider("ui-sidebar-width", "側邊欄寬度", 235, 170, 320, 5, "px"),
         toggle("ui-compact", "緊湊工具列", False),
+    ]},
+    {"id": "typography", "title": "字型", "description": "調整介面文字、文獻摘要和搜尋式所用的字型。", "settings": [
+        font("ui-font", "介面字型", "default", [("default", "預設"), ("segoe", "Segoe UI"),
+             ("jhenghei", "微軟正黑體"), ("noto", "Noto Sans TC")]),
+        slider("ui-font-size", "介面字級", 13, 11, 18, 1, "px"),
+        font("mono-font", "等寬字型", "default", [("default", "預設"), ("consolas", "Consolas"),
+             ("cascadia", "Cascadia Code"), ("courier", "Courier New")]),
+        font("reader-font", "摘要字型", "serif", [("serif", "Georgia（襯線）"), ("sans", "無襯線"),
+             ("jhenghei", "微軟正黑體"), ("noto", "Noto Sans TC")]),
+        slider("reader-font-size", "摘要字級", 15, 12, 32, 1, "px"),
     ]},
     {"id": "canvas", "title": "搜尋畫布", "description": "畫布顯示設定；搜尋條件與節點邏輯保持獨立。", "settings": [
         color("canvas-background", "畫布背景", "#0b1424"),
@@ -45,15 +60,12 @@ GROUPS = [
         toggle("node-shadow", "節點陰影", True),
     ]},
     {"id": "reader", "title": "文獻閱讀", "description": "摘要內容與閱讀面板的顯示。", "settings": [
-        slider("reader-font-size", "摘要字級", 15, 12, 24, 1, "px"),
         slider("reader-line-height", "摘要行距", 1.95, 1.3, 2.4, 0.05),
-        {"id": "reader-font", "title": "摘要字體", "type": "select", "default": "serif", "options": [
-            {"value": "serif", "label": "襯線（原始）"}, {"value": "sans", "label": "無襯線"},
-        ]},
     ]},
 ]
 CONTROLS = {item["id"]: item for group in GROUPS for item in group["settings"]}
 DEFAULTS = {key: item["default"] for key, item in CONTROLS.items()}
+TYPOGRAPHY_KEYS = {"ui-font", "ui-font-size", "mono-font", "reader-font", "reader-font-size"}
 PRESETS = [
     {"id": "original", "title": "原始深藍", "values": DEFAULTS},
     {"id": "graphite", "title": "石墨灰", "values": {**DEFAULTS,
@@ -94,14 +106,24 @@ def validate_style_values(value: object) -> dict:
 
 def style_settings(store) -> dict:
     with store._connect() as connection:
-        row = connection.execute("SELECT value_json FROM app_settings WHERE key='style_settings'").fetchone()
-    values = validate_style_values(json.loads(row["value_json"])) if row else dict(DEFAULTS)
+        rows = connection.execute("""SELECT key, value_json FROM app_settings
+            WHERE key IN ('style_settings', 'style_typography')""").fetchall()
+    saved = {row["key"]: json.loads(row["value_json"]) for row in rows}
+    values = validate_style_values({**saved.get("style_settings", {}), **saved.get("style_typography", {})})
     return {"version": 1, "groups": GROUPS, "presets": PRESETS, "values": values}
 
 
 def save_style_settings(store, value: object) -> dict:
     values = validate_style_values(value)
+    typography = {key: values[key] for key in TYPOGRAPHY_KEYS}
+    legacy = {key: entry for key, entry in values.items() if key not in TYPOGRAPHY_KEYS}
+    # Keep the previous release able to load its appearance after a downgrade.
+    legacy["reader-font"] = typography["reader-font"] if typography["reader-font"] in {"serif", "sans"} else "sans"
+    legacy["reader-font-size"] = min(typography["reader-font-size"], 24)
     with store._connect() as connection:
-        connection.execute("""INSERT INTO app_settings(key,value_json) VALUES('style_settings',?)
-            ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json""", (json.dumps(values, allow_nan=False),))
+        connection.executemany("""INSERT INTO app_settings(key,value_json) VALUES(?,?)
+            ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json""", [
+            ("style_settings", json.dumps(legacy, allow_nan=False)),
+            ("style_typography", json.dumps(typography, allow_nan=False)),
+        ])
     return style_settings(store)

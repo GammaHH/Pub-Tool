@@ -12,10 +12,16 @@ from pathlib import Path
 from .graph import validate_graph
 from .bibliography_errors import read_errors, save_errors
 from .screening_history import entries as history_entries, save_entry, validate_entries
+from .highlights import FIELDS as HIGHLIGHT_FIELDS, CONTEXT as HIGHLIGHT_CONTEXT
+from ..database.connection import SCHEMA_VERSION
 
 FORMAT = 'pub-tool-project'
 MAX_BYTES = 20_000_000
+MAX_TEXT_CHARS = 100_000
 APPLICATION_ID = 0x50554254  # PUBT
+# Version 2 adds project-specific highlights; version 1 files stay importable.
+VERSION = 2
+READABLE_VERSIONS = (1, 2)
 ARTICLE_FIELDS = ('pmid', 'pmcid', 'doi', 'title', 'authors_json', 'journal', 'publication_year',
                   'abstract', 'publication_types_json', 'mesh_terms_json', 'keywords_json',
                   'raw_payload_json', 'fetched_at', 'updated_at')
@@ -25,7 +31,7 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
-def text(value, label, maximum=100_000, nullable=False):
+def text(value, label, maximum=MAX_TEXT_CHARS, nullable=False):
     if nullable and value is None:
         return None
     if not isinstance(value, str) or len(value) > maximum:
@@ -45,9 +51,49 @@ def pmid(value):
     return value
 
 
+def validate_highlights(value, article_ids):
+    """Portable highlights keyed by PMID. The quote is not checked against the
+    article text: an import may reuse a local article whose text differs, and
+    such highlights are then re-anchored or shown as orphaned, never dropped.
+    The count is bounded only by the bundle byte limit."""
+    clean, keys = [], set()
+    for row in rows(value, '重點', 2_000_000):
+        ident = pmid(row.get('pmid'))
+        start, end, quote = row.get('start'), row.get('end'), row.get('quote')
+        if ident not in article_ids or row.get('field') not in HIGHLIGHT_FIELDS:
+            raise ValueError('重點的文章或欄位無效')
+        if type(start) is not int or type(end) is not int or not 0 <= start < end:
+            raise ValueError('重點位置無效')
+        quote = text(quote, '重點文字')
+        if len(quote) != end - start or not quote.strip():
+            raise ValueError('重點文字與位置長度不一致')
+        digest = row.get('field_sha256')
+        if not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{64}', digest):
+            raise ValueError('重點欄位雜湊無效')
+        key = (ident, row['field'], start, end, digest)
+        if key in keys:
+            raise ValueError('重點重複')
+        keys.add(key)
+        clean.append({'pmid': ident, 'field': row['field'], 'start': start, 'end': end, 'quote': quote,
+                      'prefix': text(row.get('prefix', ''), '重點前文', HIGHLIGHT_CONTEXT),
+                      'suffix': text(row.get('suffix', ''), '重點後文', HIGHLIGHT_CONTEXT),
+                      'field_sha256': digest, 'created_at': text(row.get('created_at', now()), '重點時間', 100)})
+    clean.sort(key=lambda item: (item['pmid'], item['field'], item['start'], item['end'], item['field_sha256']))
+    return clean
+
+
+def read_highlights(db, project_id):
+    # Version 1 project files predate the table.
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='highlights'").fetchone():
+        return []
+    return [dict(row) for row in db.execute('''SELECT a.pmid,h.field,h.start_offset AS start,h.end_offset AS "end",
+        h.quote,h.prefix,h.suffix,h.field_sha256,h.created_at FROM highlights h JOIN articles a ON a.id=h.article_id
+        WHERE h.project_id=? ORDER BY a.pmid,h.field,h.start_offset,h.end_offset,h.field_sha256''', (project_id,))]
+
+
 def validate_bundle(value):
-    if not isinstance(value, dict) or value.get('format') != FORMAT or type(value.get('version')) is not int or value['version'] != 1:
-        raise ValueError('請選擇 PUB-TOOL 專案 JSON（pub-tool-project，version 1）；畫布草稿請從搜尋畫布匯入')
+    if not isinstance(value, dict) or value.get('format') != FORMAT or type(value.get('version')) is not int or value['version'] not in READABLE_VERSIONS:
+        raise ValueError('請選擇 PUB-TOOL 專案 JSON（pub-tool-project，version 1 或 2）；畫布草稿請從搜尋畫布匯入')
     try:
         size = len(json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf-8'))
     except (TypeError, ValueError) as exc:
@@ -60,7 +106,7 @@ def validate_bundle(value):
     name = text(project.get('name'), '專案名稱', 120).strip()
     if not name:
         raise ValueError('專案名稱不可空白')
-    clean = {'format': FORMAT, 'version': 1, 'project': {'name': name,
+    clean = {'format': FORMAT, 'version': VERSION, 'project': {'name': name,
              'description': text(project.get('description'), '專案說明', nullable=True)},
              'workspace_revisions': [], 'articles': [], 'runs': [], 'screenings': []}
     if 'provenance' in value:
@@ -87,7 +133,10 @@ def validate_bundle(value):
                 if item is not None and (type(item) is not int or not 1 <= item <= 9999):
                     raise ValueError('出版年份無效')
             else:
-                item = text(item, field, nullable=True)
+                # PubMed stores the full article XML here, which can exceed the
+                # ordinary text limit. The bundle byte limit still applies.
+                maximum = MAX_BYTES if field == 'raw_payload_json' else MAX_TEXT_CHARS
+                item = text(item, field, maximum, nullable=True)
                 if field.endswith('_json') and item is not None:
                     try:
                         decoded = json.loads(item, parse_constant=lambda _: (_ for _ in ()).throw(ValueError('Non-finite JSON')))
@@ -159,6 +208,9 @@ def validate_bundle(value):
             key: text(error.get(key), key) for key in ('local_doi', 'imported_doi')
         }
     clean['screening_history'] = validate_entries(value.get('screening_history', []), article_ids)
+    if value['version'] == 1 and 'highlights' in value:
+        raise ValueError('version 1 專案檔不包含重點')
+    clean['highlights'] = validate_highlights(value.get('highlights', []), article_ids)
     return clean
 
 
@@ -169,6 +221,7 @@ def preview_bundle(bundle):
             'notes': sum(bool(row['notes'].strip()) for row in clean['screenings']),
             'screenings': len(clean['screenings']), 'revisions': len(clean['workspace_revisions']),
             'history_entries': len(clean['screening_history']),
+            'highlights': len(clean['highlights']),
             'provenance': clean.get('provenance', ''),
             'warnings': sorted({warning for run in clean['runs'] for warning in run['warnings']})}
 
@@ -180,7 +233,7 @@ def project_bundle(store, project_id):
         project = db.execute('SELECT name,description FROM projects WHERE id=?', (project_id,)).fetchone()
         if project is None:
             raise ValueError('找不到專案')
-        bundle = {'format': FORMAT, 'version': 1, 'project': dict(project),
+        bundle = {'format': FORMAT, 'version': VERSION, 'project': dict(project),
                   'provenance': 'PUB-TOOL 專案匯出；搜尋清單保留原始來源與時間。',
                   'workspace_revisions': [], 'articles': [], 'runs': [], 'screenings': []}
         for row in db.execute('SELECT * FROM workspace_revisions WHERE project_id=? ORDER BY revision', (project_id,)):
@@ -204,6 +257,7 @@ def project_bundle(store, project_id):
             FROM screenings s JOIN articles a ON a.id=s.article_id WHERE s.project_id=? ORDER BY a.pmid''', (project_id,))]
         bundle['screening_history'] = history_entries(db, project_id)
         bundle['bibliography_errors'] = read_errors(db, project_id)
+        bundle['highlights'] = read_highlights(db, project_id)
     # Old databases can hold NULL note/reason strings; portable records use text.
     for row in bundle['screenings']:
         row['notes'] = row['notes'] or ''
@@ -248,7 +302,7 @@ def read_project_file(source):
         return validate_bundle(json.loads(path.read_text(encoding='utf-8-sig')))
     source_store = TransferFile(path)
     with source_store._connect() as db:
-        if db.execute('PRAGMA application_id').fetchone()[0] != APPLICATION_ID or db.execute('PRAGMA user_version').fetchone()[0] != 1:
+        if db.execute('PRAGMA application_id').fetchone()[0] != APPLICATION_ID or db.execute('PRAGMA user_version').fetchone()[0] not in READABLE_VERSIONS:
             raise ValueError('不是支援的 PUB-TOOL 單一專案檔；請從「專案匯入／匯出」重新匯出')
         if db.execute("SELECT 1 FROM sqlite_master WHERE type IN ('view','trigger') LIMIT 1").fetchone():
             raise ValueError('專案檔含不支援的 view／trigger')
@@ -261,7 +315,7 @@ def read_project_file(source):
         if metadata is None:
             raise ValueError('缺少專案檔版本資訊')
         metadata = json.loads(metadata[0])
-        if not isinstance(metadata, dict) or metadata.get('format') != FORMAT or metadata.get('version') != 1:
+        if not isinstance(metadata, dict) or metadata.get('format') != FORMAT or metadata.get('version') not in READABLE_VERSIONS:
             raise ValueError('不支援的專案檔版本')
     bundle = project_bundle(source_store, projects[0]['id'])
     bundle['provenance'] = text(metadata.get('provenance', bundle['provenance']), '資料來源', 10_000)
@@ -278,14 +332,14 @@ def export_project(store, project_id, target):
     schema_path = Path(__file__).resolve().parents[3] / 'database' / 'schema.sql'
     with destination._connect() as db:
         db.executescript(schema_path.read_text(encoding='utf-8'))
-        db.execute('PRAGMA user_version=1')
+        db.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
         db.execute(f'PRAGMA application_id={APPLICATION_ID}')
     import_project(destination, bundle, bundle['project']['name'])
     # Store exact original description; provenance is recorded separately in this file.
     with destination._connect() as db:
         db.execute('UPDATE projects SET description=?', (bundle['project']['description'],))
         db.execute('INSERT INTO app_settings VALUES(?,?)', ('project_transfer', json.dumps({
-            'format': FORMAT, 'version': 1, 'exported_at': now(), 'provenance': bundle.get('provenance', '')}, ensure_ascii=False)))
+            'format': FORMAT, 'version': VERSION, 'exported_at': now(), 'provenance': bundle.get('provenance', '')}, ensure_ascii=False)))
     reopened = read_project_file(path)
     if reopened != bundle:
         raise ValueError('匯出後重新讀取驗證不一致')
@@ -341,5 +395,10 @@ def import_project(store, bundle, name):
         for entry in clean['screening_history']:
             save_entry(db, project_id, entry)
         save_errors(db, project_id, errors)
+        # Highlights belong to the new project only; nothing is merged into others.
+        db.executemany('''INSERT INTO highlights(project_id,article_id,field,start_offset,end_offset,quote,prefix,suffix,
+            field_sha256,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)''', [(project_id, article_map[row['pmid']], row['field'],
+            row['start'], row['end'], row['quote'], row['prefix'], row['suffix'], row['field_sha256'], row['created_at'])
+            for row in clean['highlights']])
     return {'workspace': store.load(project_id), 'reused_articles': reused,
             'bibliography_error_count': len(errors), **preview_bundle(clean)}

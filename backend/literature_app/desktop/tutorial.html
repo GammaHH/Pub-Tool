@@ -1,0 +1,56 @@
+<!--
+  PUB-TOOL 教學原始碼。每個 <section> 是一個步驟。
+  data-title  ：步驟標題（必填）
+  data-target ：要聚焦的介面元素，對應介面上的 data-tour 名稱；省略則置中顯示。
+                可用：new-project、stats、projects、guide、guide-resolve、guide-connect、
+                guide-query、guide-reader、nav-dashboard、nav-canvas、nav-reader、
+                nav-history、nav-transfer、nav-trash、nav-settings、project-list
+  內容可用 p、strong、em、code、kbd、ul/ol/li、br、mark、small、h3、h4、blockquote。
+  其他標籤會只保留文字；script、iframe、style 與 on* 事件屬性不允許。
+-->
+<section data-title="歡迎使用 PUB-TOOL">
+  <p>這份教學會帶你走過一次完整流程：</p>
+  <p><strong>解析詞彙 → 建立搜尋畫布 → 檢視搜尋式 → 閱讀與篩選</strong></p>
+  <p><small>之後可在「設定與更新」重新開啟教學。按 <kbd>←</kbd> <kbd>→</kbd> 切換步驟。</small></p>
+</section>
+
+<section data-target="new-project" data-title="建立研究專案">
+  <p>從這裡建立研究專案，以研究問題命名。</p>
+  <p>每個專案會保存搜尋畫布、搜尋式，以及每次儲存的版本。</p>
+</section>
+
+<section data-target="projects" data-title="開啟研究專案">
+  <p>點選專案卡片即可開啟它的搜尋畫布。左側欄的 RESEARCH PROJECTS 也能快速切換。</p>
+</section>
+
+<section data-target="guide" data-title="跟著流程指引">
+  <p>這裡會依目前專案顯示每一步的進度，<mark>亮起的步驟</mark>就是下一步該做的事。</p>
+  <p>點擊步驟會直接跳到要操作的節點或面板。</p>
+</section>
+
+<section data-target="guide-resolve" data-title="01 解析詞彙">
+  <p>在畫布選取 INPUT 節點，輸入詞彙後按「取得來源與別名」。</p>
+  <p>系統會查詢 MeSH 與 PubChem；<strong>只有你勾選的別名</strong>會進入搜尋式。</p>
+</section>
+
+<section data-target="guide-connect" data-title="02 建立搜尋畫布">
+  <p>從節點下方的圓點拖線到下一個節點上方。</p>
+  <ul>
+    <li><strong>AND</strong>：全部條件都要符合</li>
+    <li><strong>OR</strong>：符合任一條件即可</li>
+  </ul>
+  <p>最後接到 OUTPUT，形成一條搜尋 CHAIN。</p>
+</section>
+
+<section data-target="guide-query" data-title="03 檢視搜尋式">
+  <p>在畫布下方「搜尋式預覽」按「產生搜尋式」，可手動編輯、複製或直接開啟 PubMed。</p>
+  <p>完成後記得按右上角「儲存專案」。</p>
+</section>
+
+<section data-target="guide-reader" data-title="04 閱讀與篩選">
+  <p>以搜尋式收集 PMID 並抓取摘要，逐篇標記保留或排除，最後可匯出 Excel 或 EndNote。</p>
+</section>
+
+<section data-target="nav-settings" data-title="隨時重新開啟教學">
+  <p>在「設定與更新」可以重新開啟這份教學。</p>
+</section>

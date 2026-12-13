@@ -17,11 +17,17 @@ from ..workspace.literature import LiteratureStore
 from ..api.pubmed import PubMedClient
 from ..workspace.excel_export import export_xlsx
 from ..workspace.endnote_export import export_ris
+from ..workspace.obsidian_export import export_obsidian
+from ..workspace.highlights import add_highlight, remove_highlight
+from ..collaboration.executor import apply_patch, patch_history, preview_patch, undo_patch
+from ..collaboration.package import build_package
+from ..collaboration.files import read_exchange_file, write_exchange_file
 from ..workspace.project_transfer import read_project_file, preview_bundle, import_project, export_project
 from .rendering import rendering_preferences, set_rendering_preferences
 from .style_settings import style_settings, save_style_settings, validate_style_values
 from .development import DeveloperRepository
 from .model_settings import local_model_settings, save_local_model_settings
+from .tutorial import tutorial_state, set_tutorial_seen, save_tutorial_source, CONTENT_PATH as TUTORIAL_PATH
 from ..api.local_model import LocalModelClient, validate_model_settings, model_http_client
 from pubtool_core import CORE_VERSION, CORE_API_VERSION
 from pubtool_core.operations import update_preferences, runtime_info
@@ -37,13 +43,16 @@ class DesktopService:
         self.development = DeveloperRepository(root) if developer_mode else None
         self.literature = LiteratureStore(store)
         self.project_imports = {}
+        self.patch_previews = {}
 
     def call(self, action: str, payload: dict):
         if not isinstance(payload, dict):
             raise ValueError("請求內容必須為物件")
         if action in {'load', 'save', 'history', 'history_preferences', 'set_history_preferences', 'delete_revision',
                       'pubmed_search', 'pubmed_runs', 'pubmed_articles', 'pubmed_fetch', 'screen_article',
-                      'reading_html', 'export_excel', 'export_endnote', 'export_project', 'screening_history', 'undo_screening'}:
+                      'reading_html', 'export_excel', 'export_endnote', 'export_obsidian', 'export_project', 'screening_history', 'undo_screening',
+                      'add_highlight', 'remove_highlight', 'ai_build_package', 'ai_preview_patch', 'ai_apply_patch',
+                      'ai_patch_history', 'ai_undo_patch'}:
             self.store.require_active_project(int(payload['project_id']))
         if action == "status":
             manifest = self.root / "release-manifest.json"
@@ -62,10 +71,14 @@ class DesktopService:
                     "runtime": runtime_info(),
                     "core_dir": str(self.context.core_dir) if self.context else None,
                     "style_settings": style_settings(self.store),
+                    "tutorial": tutorial_state(self.store),
+                    "literature_stats": self.literature.stats(),
                     "capabilities": {"resolver": True, "query_canvas": True, "pubmed_fetch": True},
                     "projects": self.store.list_projects()}
         if action == "projects":
             return self.store.list_projects()
+        if action == 'rename_project':
+            return self.store.rename_project(int(payload['project_id']), payload.get('name'))
         if action == 'trashed_projects':
             return self.store.list_trashed_projects()
         if action == 'trash_project':
@@ -115,6 +128,15 @@ class DesktopService:
             return validate_style_values(payload.get("values"))
         if action == "save_style_settings":
             return save_style_settings(self.store, payload.get("values"))
+        if action == "tutorial":
+            return tutorial_state(self.store)
+        if action == "set_tutorial_seen":
+            return set_tutorial_seen(self.store, payload.get("seen"))
+        if action == "save_tutorial":
+            # Tutorial text is shipped source; only a source checkout in debug mode may rewrite it.
+            if not self.developer_mode or not TUTORIAL_PATH.resolve().is_relative_to(self.root.resolve()):
+                raise ValueError("此操作需以 main_debug.py 啟用開發者模式")
+            return save_tutorial_source(self.store, payload.get("source"))
         if action == "set_rendering_preferences":
             return set_rendering_preferences(self.store.path.parent, payload.get("render_mode"))
         if action == "debug_validate":
@@ -140,6 +162,8 @@ class DesktopService:
             return self.development.commit(payload.get("token"))
         if action == 'export_excel':
             return export_xlsx(self.store, int(payload['project_id']), int(payload['run_id']), Path(payload['target']), payload.get('scope', 'ALL'))
+        if action == 'export_obsidian':
+            return export_obsidian(self.store, int(payload['project_id']), int(payload['run_id']), Path(payload['target']))
         if action == 'export_endnote':
             return export_ris(self.store, int(payload['project_id']), int(payload['run_id']), Path(payload['target']), payload.get('scope', 'ALL'))
         if action == 'pubmed_search':
@@ -149,6 +173,8 @@ class DesktopService:
                 result = PubMedClient(client).search(payload['query'], payload.get('limit', 500))
             run_id = self.literature.save_search(project_id, result, app_version=self.context.package_version if self.context else "0.3.2-dev")
             return {'run_id': run_id, 'count': result['count'], 'collected': len(result['pmids']), 'complete': result['complete']}
+        if action == 'literature_stats':
+            return self.literature.stats()
         if action == 'pubmed_runs':
             return self.literature.runs(int(payload['project_id']))
         if action == 'pubmed_articles':
@@ -173,6 +199,41 @@ class DesktopService:
             return self.literature.screening_history(int(payload['project_id']), payload.get('limit', 25))
         if action == 'undo_screening':
             return self.literature.undo_screening(int(payload['project_id']), payload.get('event_id'))
+        if action == 'add_highlight':
+            return add_highlight(self.store, int(payload['project_id']), int(payload['run_id']), payload.get('pmid'),
+                                 payload.get('field'), payload.get('start'), payload.get('end'), payload.get('quote'))
+        if action == 'remove_highlight':
+            return remove_highlight(self.store, int(payload['project_id']), int(payload['run_id']), payload.get('pmid'),
+                                    payload.get('highlight_id'))
+        if action == 'ai_build_package':
+            return build_package(self.store, self.literature, int(payload['project_id']), int(payload['run_id']), payload.get('pmids'),
+                                 payload.get('allowed_ops'), payload.get('instruction'), payload.get('criteria', ''), payload.get('max_ops', 200))
+        if action == 'ai_preview_patch':
+            project_id, text = int(payload['project_id']), payload.get('text')
+            plan = preview_patch(self.store, project_id, text)
+            token = uuid.uuid4().hex
+            cutoff = time.monotonic() - 1800
+            self.patch_previews = {key: item for key, item in self.patch_previews.items() if item[0] > cutoff}
+            while len(self.patch_previews) >= 8:
+                self.patch_previews.pop(next(iter(self.patch_previews)))
+            self.patch_previews[token] = (time.monotonic(), project_id, text)
+            return {'token': token, **plan}
+        if action == 'ai_apply_patch':
+            project_id, token = int(payload['project_id']), payload.get('token')
+            held = self.patch_previews.get(token) if isinstance(token, str) else None
+            if held is None or held[1] != project_id or time.monotonic() - held[0] > 1800:
+                raise ValueError('patch 預覽已失效，請重新匯入')
+            result = apply_patch(self.store, self.literature, project_id, held[2], payload.get('accepted_op_ids'))
+            self.patch_previews.pop(token, None)
+            return result
+        if action == 'ai_save_text':
+            return write_exchange_file(payload.get('target'), payload.get('text'))
+        if action == 'ai_read_patch_file':
+            return read_exchange_file(payload.get('source'))
+        if action == 'ai_patch_history':
+            return patch_history(self.store, int(payload['project_id']))
+        if action == 'ai_undo_patch':
+            return undo_patch(self.store, int(payload['project_id']), payload.get('patch_id'))
         if action == 'reading_html':
             return self.literature.export_html(int(payload['project_id']), int(payload['run_id']), payload.get('only_kept') is True, payload.get('pmid'))
         if action == "create_project":
