@@ -55,8 +55,13 @@
     },
     {
       "path": "README.md",
-      "sha256": "bb23dda7644421831339a95a46ddb421b21497c44ab4227d5639e99770c745a8",
-      "bytes": 4926
+      "sha256": "76840342ffd1024f0bcf3e8b472b6ea36ff2ee5120bc2d7e893f903f16f866af",
+      "bytes": 4616
+    },
+    {
+      "path": "README.zh-TW.md",
+      "sha256": "bf7ddb726c762506b5edaa116115467a1b995aefc88b261ce3cb29362cdb3339",
+      "bytes": 4575
     },
     {
       "path": "requirements-app.txt",

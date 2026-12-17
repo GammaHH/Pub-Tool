@@ -1,90 +1,62 @@
+**[講中文 🇹🇼](README.zh-TW.md)** · [Windows downloads](https://github.com/GammaHH/Pub-Tool/releases) · [Version notes](CHANGELOG.md)
+
 # PUB-TOOL
 
-PUB-TOOL is a Windows desktop workspace for biomedical literature searches:
-MeSH/PubChem alias lookup, editable PubMed query graphs, title/abstract retrieval,
-manual screening, Excel/EndNote RIS export, and a local-model connection interface.
+**Build a PubMed search you can explain. Keep the reasons behind each screening decision.**
 
-## Install and launch
+PUB-TOOL is an independently developed Windows workspace for biomedical researchers. Different names for the same concept can hide relevant papers. When results move between tabs and spreadsheets, it also becomes hard to tell why a paper was kept.
 
-Download a package from [Releases](https://github.com/GammaHH/PUB-TOOL-update/releases).
-Install or extract it and open the PUB-TOOL launcher. It uses the same PyAppify
-launcher as OK applications, with install status, version selection, Auto Start,
-stable/prerelease update modes and an application Start button.
+## From a question to a reading list
 
-The first installation may download an isolated Python 3.12 runtime and Python
-dependencies. Node.js is not required on an end user's machine. Keep the launcher
-open while installation/update is in progress. Launching the APP and managing
-updates are separate operations.
+Suppose you want to find studies of exercise and sleep in adults.
 
-## DEMO project
+| Step | What you do | What to check |
+| --- | --- | --- |
+| Define concepts | Look up MeSH terms and synonyms. For chemicals, consult PubChem aliases. | Does each term mean what you intend? |
+| Build the search | Group alternatives on the canvas, for example `(exercise OR physical activity) AND sleep`. | Review the query before sending it to PubMed. Decide whether to screen for age manually. |
+| Screen records | Retrieve titles and available abstracts. Record decisions and notes. | Distinguish a missing abstract from a failed download. |
+| Share results | Export a table to Excel or transfer references to EndNote via RIS. | Check imported fields and read full texts before drawing conclusions. |
 
-The first start after installing or updating loads a read-and-screening DEMO
-project (AC16 cardiopulmonary / ferroptosis literature, 141 articles with
-screening states and Traditional Chinese notes). Every later update replaces it
-with the current DEMO and moves the previous one, including notes written in it,
-to the project trash. Rename the DEMO to keep your own copy. Your other projects
-are not changed. An AI collaboration tab exports SCREEN/NOTE packages for an
-external model and applies or undoes its reply.
+<!-- public-screenshots -->
 
-## Updates
+Document your final query, search date and eligibility criteria. PubMed alone may miss studies. Abstracts cannot establish study quality.
 
-Core and feature packages have separate versions. The stable bootstrap uses
-`core-runtime/pubtool_core`; app routes live in `backend/literature_app`.
-The first split release includes the core. Later feature releases inherit the
-same core Git tree, so fresh installations also receive the frozen core without
-requiring every intermediate tag. Core files are verified and cached separately
-under the user data directory. A same-version core with different content is
-rejected. Settings shows core/API/application/schema versions independently.
+## Start on Windows
 
-The application manifest declares core API/capabilities and database schema
-compatibility. Startup rejects incompatible packages before domain imports or
-migrations. An existing database is backed up and verified before any schema
-upgrade, as `backups/pre_schema_N_*.sqlite3` in the data folder.
-There is no automatic schema downgrade or failed-update rollback. Health records
-are diagnostic and do not automatically change the Launcher's selected tag.
+> **Before updating to v0.3.3**, close all PUB-TOOL windows and back up your data folder. First launch upgrades existing databases to schema 2 after verifying a backup. This is a one-way upgrade. Versions through 0.3.2 cannot open the upgraded database.
 
-PyAppify checks Git tags in this repository. Stable versions use tags such as
-`v0.3.0`; preview versions use semantic-version prerelease tags. The launcher's
-stable automatic update mode excludes previews. Version rollback uses the
-launcher's version menu; schema compatibility must be checked before downgrading.
+Choose a setup package or portable archive from [Releases](https://github.com/GammaHH/Pub-Tool/releases). Extract archives first. Keep the launcher open during installation, which may download Python 3.12. Select **Start**. Searches contact external services. Keep confidential information out of queries and model inputs.
 
-This repository contains only update runtime content and release packaging
-metadata. Full development history, tests, tools, local databases, logs and
-credentials are not published here. Runtime Python and bundled JavaScript files
-are necessarily visible in this source-based update model.
+## Development milestones
 
-Debug Python support modules are intentionally included in the runtime payload.
-Normal Launcher starts keep developer mode off; source-write/local-Git actions
-also require a separate development checkout marker, which is not distributed.
-The source Debug entry, Vite server, frontend sources, tests and packaging tools
-are not part of an application update. Launcher EXE customizations need a local
-Launcher rebuild. Model weights/LM Studio are managed separately.
+| Version | Scope |
+| --- | --- |
+| v0.3.0 | Initial public search, manual screening and Excel export |
+| 0.3.1 development record | Canvas revisions, RIS export and optional local model connection testing |
+| [v0.3.2 Windows release](https://github.com/GammaHH/Pub-Tool/releases/tag/v0.3.2) | Launcher software rendering option for display compatibility |
+| v0.3.3 published update | DEMO project, project-specific abstract highlights and optional AI collaboration |
 
-The release manifest records payload SHA-256 hashes and distribution boundaries.
-See [CHANGELOG](CHANGELOG.md) for the changes in each runtime release.
+## Try v0.3.3
 
-## User data
+Check the application version in Settings. The published update and the Windows installer can have different version numbers.
 
-Windows default: `%LOCALAPPDATA%\PUB-TOOL\literature.sqlite3`.
-It is separate from the launcher's update checkout. Close all APP windows before
-backing up the database. An update is not a database backup. Appending newer
-schema tables does not imply compatibility with arbitrary older application tags.
+**Practice screening.** The first launch after installation and each update loads the AC16 DEMO with 141 articles and Traditional Chinese notes. Each update moves the previous DEMO and its notes to the project trash. **Rename DEMO before updating to keep your work as a separate project.** Other projects are unaffected by this replacement.
 
-To return to an older version after a schema upgrade: close every PUB-TOOL
-window, move `literature.sqlite3` and any `-wal`/`-shm` files to a folder you
-keep, copy the matching `backups/pre_schema_N_*.sqlite3` to
-`literature.sqlite3`, then choose the older version in the launcher. Anything
-saved after the upgrade is not in that backup.
+**Optional AI assistance.** Prepare a SCREEN or NOTE package, review its contents before sharing it with an external model, then preview the reply. You decide whether to apply the proposed decisions or notes and can undo them. Verify every suggestion against the paper.
 
-Queries, aliases and screening decisions remain user-controlled. PubMed abstracts
-are not full article text. A record without an abstract is distinct from a failed
-download. OneNote currently receives rich-text clipboard output; native .one
-export and account synchronization are not included.
+## Engineering and validation
 
-## Release verification
+A React interface runs inside a PySide6 desktop window. Python handles literature services and stores projects locally in SQLite. Separately versioned core and application packages check compatibility at startup. Payload hashes check consistency without authenticating the publisher.
 
-The runtime manifest lists SHA-256 hashes of the staged update payload. This is
-a consistency check, not a digital signature. Launcher downloads and a real
-first-install/update flow still need validation on Windows after packaging.
+The [0.3.1 record](CHANGELOG.md) reports **151 Python, 12 frontend and 8 launcher policy tests** passing on 5 November 2026. These historical offline results do not verify current installers, live searches, external integrations or research accuracy.
 
-The launcher is built with [PyAppify](https://github.com/ok-oldking/pyappify).
+<details>
+<summary>Backups and version compatibility</summary>
+
+Close all app windows before backing up `%LOCALAPPDATA%\PUB-TOOL`. Keep the database and matching WAL and SHM files together.
+
+The schema 2 upgrade is one-way. A verified backup precedes migration. Versions through 0.3.2 refuse the upgraded database. To return, close the app, preserve the current database and sidecars elsewhere, restore the matching `backups/pre_schema_2_*.sqlite3` as `literature.sqlite3`, then select the older version. Later edits are absent from that backup. There is no automatic rollback.
+
+</details>
+
+[Third-party icon notices](frontend/dist/THIRD_PARTY_NOTICES.html) · [Public distribution](https://github.com/GammaHH/Pub-Tool)
