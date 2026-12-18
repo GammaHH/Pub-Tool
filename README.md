@@ -25,7 +25,7 @@ Document your final query, search date and eligibility criteria. PubMed alone ma
 
 > **Before updating to v0.3.3**, close all PUB-TOOL windows and back up your data folder. First launch upgrades existing databases to schema 2 after verifying a backup. This is a one-way upgrade. Versions through 0.3.2 cannot open the upgraded database.
 
-Choose a setup package or portable archive from [Releases](https://github.com/GammaHH/Pub-Tool/releases). Extract archives first. Keep the launcher open during installation, which may download Python 3.12. Select **Start**. Searches contact external services. Keep confidential information out of queries and model inputs.
+Download the setup package or portable archive from the [v0.3.2 Windows release](https://github.com/GammaHH/Pub-Tool/releases/tag/v0.3.2). Install the setup package or extract the archive, then open the PUB-TOOL launcher. Keep it open while it installs or updates the app. First-time setup may download an isolated Python 3.12 runtime and its dependencies. Node.js is not required. Select **Start** when the app is ready. Searches contact external services. Keep confidential information out of queries and model inputs.
 
 ## Development milestones
 
@@ -34,11 +34,11 @@ Choose a setup package or portable archive from [Releases](https://github.com/Ga
 | v0.3.0 | Initial public search, manual screening and Excel export |
 | 0.3.1 development record | Canvas revisions, RIS export and optional local model connection testing |
 | [v0.3.2 Windows release](https://github.com/GammaHH/Pub-Tool/releases/tag/v0.3.2) | Launcher software rendering option for display compatibility |
-| v0.3.3 published update | DEMO project, project-specific abstract highlights and optional AI collaboration |
+| [v0.3.3 application update](https://github.com/GammaHH/Pub-Tool/tree/v0.3.3) | DEMO project, project-specific abstract highlights and optional AI collaboration |
 
 ## Try v0.3.3
 
-Check the application version in Settings. The published update and the Windows installer can have different version numbers.
+The v0.3.2 Windows installer provides the launcher. The launcher delivers v0.3.3 as an application update. Check the installed application version in Settings.
 
 **Practice screening.** The first launch after installation and each update loads the AC16 DEMO with 141 articles and Traditional Chinese notes. Each update moves the previous DEMO and its notes to the project trash. **Rename DEMO before updating to keep your work as a separate project.** Other projects are unaffected by this replacement.
 
@@ -56,6 +56,17 @@ The [0.3.1 record](CHANGELOG.md) reports **151 Python, 12 frontend and 8 launche
 Close all app windows before backing up `%LOCALAPPDATA%\PUB-TOOL`. Keep the database and matching WAL and SHM files together.
 
 The schema 2 upgrade is one-way. A verified backup precedes migration. Versions through 0.3.2 refuse the upgraded database. To return, close the app, preserve the current database and sidecars elsewhere, restore the matching `backups/pre_schema_2_*.sqlite3` as `literature.sqlite3`, then select the older version. Later edits are absent from that backup. There is no automatic rollback.
+
+</details>
+
+<details>
+<summary>Launcher updates and runtime boundaries</summary>
+
+The [PyAppify launcher](https://github.com/ok-oldking/pyappify) checks Git tags for application updates. Stable automatic updates exclude prerelease tags. Use the launcher’s version menu to choose an available version and check database compatibility before selecting an older one. The launcher manages updates separately from starting the app.
+
+This public repository contains the application update payload, including runtime Python and bundled JavaScript. The launcher binaries are distributed separately. Normal launcher starts keep developer mode off. Source editing and local Git operations require a separate development checkout. Development sources, test tools and user databases are outside the update payload.
+
+Validating the packaged launcher still requires a real first install, application start and update on Windows.
 
 </details>
 
